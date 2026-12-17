@@ -1,164 +1,84 @@
 import streamlit as st
-import pandas as pd
 
-# ======================
-# CONFIGURATION
-# ======================
-st.set_page_config(
-    page_title="Sales Analytics Dashboard",
-    page_icon="📊",
-    layout="wide"
-)
+from metrics import kpis, load_data, monthly_sales, top
 
-# ======================
-# LOAD DATA (avec cache)
-# ======================
+st.set_page_config(page_title="Sales Analytics Dashboard", page_icon="📊", layout="wide")
+
+
 @st.cache_data
-def load_data():
-    df = pd.read_csv("../data/cleaned_superstore.csv")
+def get_data():
+    return load_data()
 
-    # Normalisation GLOBALE : supprime espaces + Title Case
-    # "order date" -> "Order Date", "region" -> "Region", etc.
-    df.columns = df.columns.str.strip().str.title()
 
-    # Détection flexible de la colonne date
-    date_col_candidates = [c for c in df.columns if "Date" in c and "Order" in c]
-    if not date_col_candidates:
-        st.error(f"❌ Aucune colonne 'Order Date' trouvée. Colonnes disponibles : {list(df.columns)}")
-        st.stop()
-
-    date_col = date_col_candidates[0]
-    if date_col != "Order Date":
-        df = df.rename(columns={date_col: "Order Date"})
-
-    df["Order Date"] = pd.to_datetime(df["Order Date"], dayfirst=True, errors="coerce")
-
-    # Renommage des colonnes avec underscores vers les noms attendus
-    df = df.rename(columns={
-        "Order_Id": "Order ID",
-        "Product_Name": "Product Name",
-    })
-
-    return df
-
-df = load_data()
-
-# Vérification des colonnes requises
-required_cols = {"Region", "Category", "Sales", "Profit", "Order ID", "Order Date", "Product Name"}
-missing = required_cols - set(df.columns)
-if missing:
-    st.error(f"❌ Colonnes manquantes dans le CSV : {missing}\n\nColonnes trouvées : {list(df.columns)}")
-    st.stop()
+df = get_data()
 
 st.title("📊 Sales Analytics Dashboard")
+st.caption("Superstore dataset · 9,800 order lines · 2015–2018")
 
 # ======================
 # SIDEBAR FILTERS
 # ======================
 st.sidebar.header("Filters")
-
-region = st.sidebar.multiselect(
-    "Select Region",
-    options=df["Region"].unique(),
-    default=df["Region"].unique()
+regions = sorted(df["Region"].unique())
+categories = sorted(df["Category"].unique())
+segments = sorted(df["Segment"].unique())
+region = st.sidebar.multiselect("Region", regions, default=regions)
+category = st.sidebar.multiselect("Category", categories, default=categories)
+segment = st.sidebar.multiselect("Segment", segments, default=segments)
+st.sidebar.info(
+    "**Profit is simulated.** The source dataset has no profit column; it was generated "
+    "as a random margin between −20 % and +30 % of sales (fixed seed) for demonstration only."
 )
 
-category = st.sidebar.multiselect(
-    "Select Category",
-    options=df["Category"].unique(),
-    default=df["Category"].unique()
-)
-
-filtered_df = df[
-    (df["Region"].isin(region)) &
-    (df["Category"].isin(category))
-]
-
-# ======================
-# GESTION FILTRE VIDE
-# ======================
-if filtered_df.empty:
-    st.warning("⚠️ Aucune donnée pour les filtres sélectionnés. Veuillez ajuster vos critères.")
+filtered = df[df["Region"].isin(region) & df["Category"].isin(category) & df["Segment"].isin(segment)]
+if filtered.empty:
+    st.warning("No data for the selected filters.")
     st.stop()
 
 # ======================
 # KPIs
 # ======================
-st.subheader("Key Metrics")
-
-total_sales = filtered_df["Sales"].sum()
-total_profit = filtered_df["Profit"].sum()
-profit_margin = (total_profit / total_sales * 100) if total_sales > 0 else 0
-total_orders = filtered_df["Order ID"].nunique()
-
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Total Sales", f"${total_sales:,.0f}")
-col2.metric("Total Profit", f"${total_profit:,.0f}")
-col3.metric("Profit Margin", f"{profit_margin:.1f}%")
-col4.metric("Total Orders", f"{total_orders:,}")
+k = kpis(filtered)
+c1, c2, c3, c4, c5 = st.columns(5)
+c1.metric("Total Sales", f"${k['sales']:,.0f}")
+c2.metric("Orders", f"{k['orders']:,}")
+c3.metric("Avg Order Value", f"${k['avg_order_value']:,.0f}")
+c4.metric("Customers", f"{k['customers']:,}")
+c5.metric("Avg Days to Ship", f"{k['avg_days_to_ship']:.1f}")
 
 st.divider()
 
-# ======================
-# SALES OVER TIME (mensuel)
-# ======================
-st.subheader("📈 Sales Over Time (Monthly)")
+st.subheader("📈 Monthly Sales")
+st.line_chart(monthly_sales(filtered))
 
-sales_time = (
-    filtered_df
-    .resample("ME", on="Order Date")["Sales"]
-    .sum()
-    .reset_index()
-    .rename(columns={"Order Date": "Month"})
-    .set_index("Month")
-)
-
-st.line_chart(sales_time)
-
-st.divider()
-
-# ======================
-# TOP PRODUCTS & REGION
-# ======================
 col_left, col_right = st.columns(2)
-
 with col_left:
-    st.subheader("🏆 Top 10 Products by Sales")
-    top_products = (
-        filtered_df.groupby("Product Name")["Sales"]
-        .sum()
-        .sort_values(ascending=False)
-        .head(10)
-    )
-    st.bar_chart(top_products)
-
+    st.subheader("🏆 Top 10 Products")
+    st.bar_chart(top(filtered, "Product Name"), horizontal=True)
 with col_right:
+    st.subheader("🧩 Sales by Sub-Category")
+    st.bar_chart(top(filtered, "Sub-Category", n=20), horizontal=True)
+
+col_left, col_right = st.columns(2)
+with col_left:
     st.subheader("🌍 Sales by Region")
-    region_sales = filtered_df.groupby("Region")["Sales"].sum()
-    st.bar_chart(region_sales)
+    st.bar_chart(top(filtered, "Region"))
+with col_right:
+    st.subheader("👥 Sales by Segment")
+    st.bar_chart(top(filtered, "Segment"))
 
 st.divider()
 
-# ======================
-# PROFIT PAR CATEGORIE
-# ======================
-st.subheader("💰 Profit by Category")
-
+st.subheader("💰 Profit by Category (simulated)")
+st.caption("Illustrative only: profit values are randomly generated, not real business data.")
 profit_category = (
-    filtered_df.groupby("Category")[["Sales", "Profit"]]
-    .sum()
-    .reset_index()
+    filtered.groupby("Category")[["Sales", "Profit"]].sum().assign(**{"Margin %": lambda d: 100 * d["Profit"] / d["Sales"]})
 )
-
 st.dataframe(
-    profit_category.style.format({"Sales": "${:,.0f}", "Profit": "${:,.0f}"}),
-    use_container_width=True,
-    hide_index=True
+    profit_category.style.format({"Sales": "${:,.0f}", "Profit": "${:,.0f}", "Margin %": "{:.1f}%"}),
+    width="stretch",
 )
 
-# ======================
-# RAW DATA (optionnel)
-# ======================
-with st.expander("🔍 Voir les données brutes"):
-    st.dataframe(filtered_df, use_container_width=True)
-    st.caption(f"{len(filtered_df):,} lignes affichées")
+with st.expander("🔍 Raw data"):
+    st.dataframe(filtered, width="stretch", hide_index=True)
+    st.caption(f"{len(filtered):,} rows")

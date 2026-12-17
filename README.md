@@ -1,23 +1,52 @@
 # 📊 Sales Analytics Dashboard
 
-## 🧠 Project Overview
+[![CI](https://github.com/azanguim123/sales-analytics-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/azanguim123/sales-analytics-dashboard/actions/workflows/ci.yml)
 
-This project is an end-to-end **Sales Analytics Dashboard** designed to analyze business performance and generate actionable insights.
+End-to-end sales analysis of the **Superstore** dataset (9,800 order lines, 4,922 orders, 793 customers, 2015–2018):
+data cleaning in Python, SQL analysis in PostgreSQL and an interactive Streamlit dashboard.
 
-It covers the full data workflow:
-- Data cleaning & preparation
-- Exploratory Data Analysis (EDA)
-- SQL-based analysis
-- Interactive dashboard development
+---
+
+## ⚠️ About the data: profit is simulated
+
+This version of the Superstore dataset has **no profit column** (only sales).
+To demonstrate a profitability analysis, the notebook generates a **simulated profit**: a random margin between
+−20 % and +30 % of each sale, with a fixed seed (42) so results are reproducible.
+
+Everything based on sales, orders, customers, regions, dates and shipping is **real**.
+Everything based on profit is **illustrative only** and is labelled as simulated in the notebook, the SQL and the dashboard.
+
+---
+
+## 🔍 Key insights (real data)
+
+| Topic | Finding |
+|---|---|
+| Growth | Sales grew **+30.6 % in 2017** and **+20.3 % in 2018**, after a small dip in 2016 (−4.3 %). |
+| Seasonality | **September–December bring 51.8 % of yearly sales** (Nov 15.5 %, Dec 14.2 %, Sep 13.3 %); February is the weakest month (2.6 %). |
+| Basket size | Average order value is **459 $** but the **median order is 152 $**: a few large orders lift the average. |
+| Products | 1,849 products: the top 20 % make **76.9 % of sales** (Pareto); the best seller (a Canon copier) alone brings 61.6 k$. |
+| Categories | Technology 36.6 %, Furniture 32.2 %, Office Supplies 31.2 % of sales; Phones (14.5 %) and Chairs (14.3 %) lead the sub-categories. |
+| Regions | West (31.4 %) and East (29.6 %) bring 61 % of sales; **South is the smallest (17.2 %)**; Central has the lowest basket (426 $). |
+| Customers | The top 20 % of customers bring 48.5 % of sales; **98.4 % of customers ordered more than once**. |
+| Shipping | 4.0 days on average from order to shipping (Standard Class 5.0 days, Same Day 0 days). |
+
+### Recommendations
+
+1. Plan stock, staff and promotions for **September–December** (52 % of yearly sales).
+2. Use the slow months (January–February) for campaigns and clearance.
+3. Develop the **South and Central** regions.
+4. Grow the basket size with bundles and cross-selling: customers already come back.
+5. Collect real cost data: profitability cannot be assessed from this dataset.
 
 ---
 
 ## 🚀 Tools & Technologies
 
-- **Python**: Pandas, Matplotlib
-- **SQL**: PostgreSQL (data storage & querying)
-- **Streamlit**: Interactive dashboard
-- **Git & GitHub**: Version control
+- **Python**: pandas, NumPy, Matplotlib (Jupyter notebook)
+- **SQL**: PostgreSQL – aggregations, CTEs, window functions (`LAG`, `RANK`, `NTILE`, running totals)
+- **Streamlit**: interactive dashboard
+- **pytest + GitHub Actions**: KPI tests, and every SQL query is run on the real data in CI (DuckDB)
 
 ---
 
@@ -25,94 +54,65 @@ It covers the full data workflow:
 
 ```
 sales-analytics-dashboard/
-│
 ├── data/
-│   └── cleaned_superstore.csv
-|   └──  superstore.csv
-│
-├── notebooks/
-│   └── analysis.ipynb
-|
-|──sql/
-|   └── create_tables.sql
-|   └── import_data.sql
-|   └── analysis_queries.sql
-│
+│   ├── superstore.csv           # raw dataset
+│   └── cleaned_superstore.csv   # output of the notebook (+ simulated profit)
+├── notebook/
+│   └── analysis.ipynb           # cleaning, feature engineering, EDA, insights
+├── sql/
+│   ├── create_tables.sql        # table matching cleaned_superstore.csv
+│   ├── import_data.sql          # \copy of the CSV
+│   └── analysis_queries.sql     # KPIs, time, products, customers, regions, window functions
 ├── dashboard/
-│   └── app.py
-│
-└── README.md
+│   ├── app.py                   # Streamlit app
+│   └── metrics.py               # data loading and KPI calculations (tested)
+├── tests/                       # pytest + SQL check
+├── assets/                      # screenshots
+└── requirements.txt
 ```
 
 ---
 
-## 📊 Features
+## 📊 Dashboard
 
-* 📈 Sales over time analysis
-* 🏆 Top 10 products by sales
-* 🌍 Sales by region
-* 💰 Profit by category
-* 🎛️ Interactive filters (region, category)
+- KPIs: total sales, orders, average order value, customers, average days to ship
+- Monthly sales trend
+- Top 10 products and sales by sub-category
+- Sales by region and by segment
+- Profit and margin by category (**simulated**, clearly labelled)
+- Filters: region, category, segment
 
 ---
 
-## 📊 Key Business Insights
+## ▶️ How to Run
 
-- Identified high-revenue products and categories
-- Detected regional performance differences
-- Highlighted profitability variations across segments
-- Provided data-driven insights for decision-making
-
-## ▶️ How to Run the Project
-
-1. Clone the repository:
-
-
+```bash
 git clone https://github.com/azanguim123/sales-analytics-dashboard
-
 cd sales-analytics-dashboard
-
-
-2. Install dependencies
-
 pip install -r requirements.txt
 
+streamlit run dashboard/app.py
+```
 
-3.  Run the dashboard
+To rebuild `cleaned_superstore.csv`, run `notebook/analysis.ipynb` from top to bottom.
 
-cd dashboard
-streamlit run app.py
+### PostgreSQL
 
----
+```bash
+createdb sales_db
+psql -d sales_db -f sql/create_tables.sql
+psql -d sales_db -f sql/import_data.sql      # run from the project root
+psql -d sales_db -f sql/analysis_queries.sql
+```
 
-Database (PostgreSQL)
+### Tests
 
-The dataset is also stored in a PostgreSQL database (sales_db) for advanced querying.
+```bash
+pip install pytest duckdb
+pytest -q                    # KPI calculations and data file
+python tests/check_sql.py    # loads the CSV and runs every SQL query
+```
 
-SQL scripts are available in the /sql folder:
-
-    * create_tables.sql
-    * import_data.sql
-    * analysis_queries.sql
-
----
-
-## 🧠 Key Insights
-
-* Identified top-performing products
-* Analyzed regional sales trends
-* Evaluated profitability across categories
-
----
-
-## 💼 Skills Demonstrated
-
-* Data Cleaning & Transformation
-* Exploratory Data Analysis (EDA)
-* SQL Data Analysis (aggregations, window functions)
-* Data Visualization
-* Dashboard Development
-* Business Insight Generation
 ---
 
 ## 📸 Dashboard Preview
@@ -122,14 +122,15 @@ SQL scripts are available in the /sql folder:
   <img src="assets/dashboard2.png" width="400"/>
   <img src="assets/dashboard3.png" width="400"/>
 </p>
+
 ---
 
 ## 🎯 Future Improvements
 
-* Add advanced KPIs (customer segmentation, retention)
-* Use Plotly for more interactive visualizations
-* Deploy dashboard online (Streamlit Cloud / Render)
-* Integrate real-time data sources
+- Use a dataset with real cost/profit data (e.g. the 9,994-row Superstore version) for a true profitability analysis
+- Customer segmentation (RFM) and cohort retention
+- Plotly charts with drill-down
+- Deploy the dashboard online (Streamlit Community Cloud)
 
 ---
 

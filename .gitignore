@@ -4,3 +4,5 @@ __pycache__/
 models/
 outputs/
 .DS_Store
+.venv/
+.pytest_cache/
