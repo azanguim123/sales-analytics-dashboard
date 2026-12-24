@@ -3,7 +3,7 @@
 [![CI](https://github.com/azanguim123/sales-analytics-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/azanguim123/sales-analytics-dashboard/actions/workflows/ci.yml)
 
 End-to-end sales analysis of the **Superstore** dataset (9,800 order lines, 4,922 orders, 793 customers, 2015–2018):
-data cleaning in Python, SQL analysis in PostgreSQL and an interactive Streamlit dashboard.
+data cleaning in Python, SQL analysis in PostgreSQL, an interactive Streamlit dashboard and a **Power BI report** (DAX, Power Query, star schema).
 
 ---
 
@@ -46,6 +46,7 @@ Everything based on profit is **illustrative only** and is labelled as simulated
 - **Python**: pandas, NumPy, Matplotlib (Jupyter notebook)
 - **SQL**: PostgreSQL – aggregations, CTEs, window functions (`LAG`, `RANK`, `NTILE`, running totals)
 - **Streamlit**: interactive dashboard
+- **Power BI**: 3-page report – Power Query (M), date table, DAX measures (YoY, ranking, averages), slicers; saved as a Power BI Project (PBIP: TMDL + PBIR) so it is readable and versioned in Git
 - **pytest + GitHub Actions**: KPI tests, and every SQL query is run on the real data in CI (DuckDB)
 
 ---
@@ -66,7 +67,11 @@ sales-analytics-dashboard/
 ├── dashboard/
 │   ├── app.py                   # Streamlit app
 │   └── metrics.py               # data loading and KPI calculations (tested)
-├── tests/                       # pytest + SQL check
+├── powerbi/
+│   ├── SalesDashboard.pbip      # open this file in Power BI Desktop
+│   ├── SalesDashboard.SemanticModel/  # model: Power Query, relationships, DAX measures (TMDL)
+│   └── SalesDashboard.Report/   # report pages and visuals (PBIR)
+├── tests/                       # pytest (KPIs, data, Power BI project) + SQL check
 ├── assets/                      # screenshots
 └── requirements.txt
 ```
@@ -115,7 +120,34 @@ python tests/check_sql.py    # loads the CSV and runs every SQL query
 
 ---
 
-## 📸 Dashboard Preview
+## 📈 Power BI Report
+
+Three pages built on a small star schema (`Sales` fact table + `Date` table, related on the order date):
+
+| Page | Content |
+|---|---|
+| **Overview** | KPI cards (sales, orders, customers, average order value, days to ship), monthly trend, sales by year with YoY % tooltip, category, region, seasonality |
+| **Products & Regions** | Top 10 products (`RANKX` measure), sub-categories, region table, segments, shipping time by mode |
+| **Profit (simulated)** | Simulated profit and margin, clearly labelled as illustrative |
+
+Main DAX measures: `Total Sales`, `Orders` (`DISTINCTCOUNT`), `Avg Order Value` (`DIVIDE`), `Avg Days to Ship` (`AVERAGEX` + `DATEDIFF`), `Sales LY` (`SAMEPERIODLASTYEAR`), `Sales YoY %`, `Top 10 Product Sales` (`RANKX` over `ALLSELECTED`).
+Region, category and segment slicers filter every page.
+
+<p align="center">
+  <img src="assets/powerbi_overview.png" width="800"/>
+  <img src="assets/powerbi_products.png" width="800"/>
+  <img src="assets/powerbi_profit.png" width="800"/>
+</p>
+
+### Open the report
+
+1. Open `powerbi/SalesDashboard.pbip` in Power BI Desktop (recent version, PBIP/PBIR support).
+2. **Transform data → Edit parameters**: set `DataFolder` to the absolute path of this repo's `data\` folder (with a trailing `\`).
+3. Click **Refresh**. The data cache is local and not committed (`.gitignore`).
+
+---
+
+## 📸 Streamlit Dashboard Preview
 
 <p align="center">
   <img src="assets/dashboard1.png" width="400"/>
@@ -130,6 +162,7 @@ python tests/check_sql.py    # loads the CSV and runs every SQL query
 - Use a dataset with real cost/profit data (e.g. the 9,994-row Superstore version) for a true profitability analysis
 - Customer segmentation (RFM) and cohort retention
 - Plotly charts with drill-down
+- Publish the Power BI report to the Power BI Service with scheduled refresh
 - Deploy the dashboard online (Streamlit Community Cloud)
 
 ---

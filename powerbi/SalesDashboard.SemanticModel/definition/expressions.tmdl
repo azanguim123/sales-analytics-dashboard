@@ -1,0 +1,5 @@
+expression DataFolder = "C:\Users\User\Desktop\Projets\Data Analysis\Data Analysis\sales-analytics-dashboard\data\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: ed6366e6-7da6-4f52-9595-62fe19c54822
+
+	annotation PBI_ResultType = Text
+

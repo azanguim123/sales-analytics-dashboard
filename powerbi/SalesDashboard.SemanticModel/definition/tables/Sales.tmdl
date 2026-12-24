@@ -1,0 +1,154 @@
+table Sales
+	lineageTag: 6e8448de-2a9d-4ee1-9c4e-1574cedf6836
+
+	measure 'Total Sales' = SUM(Sales[Sales Amount])
+		formatString: \$#,0
+		lineageTag: 34a6960b-474b-4216-ac05-2378ea6f0d3f
+
+	measure Orders = DISTINCTCOUNT(Sales[Order ID])
+		formatString: #,0
+		lineageTag: 71aa9430-5c8c-4d4d-bcfa-6319dc5a31dc
+
+	measure Customers = DISTINCTCOUNT(Sales[Customer ID])
+		formatString: #,0
+		lineageTag: 62c3ab44-7fd2-4da1-b31e-63fd3ecc8f0a
+
+	measure 'Avg Order Value' = DIVIDE([Total Sales], [Orders])
+		formatString: \$#,0
+		lineageTag: 5753ff73-5723-4b1d-9c76-f0b7343ce833
+
+	measure 'Avg Days to Ship' = AVERAGEX(Sales, DATEDIFF(Sales[Order Date], Sales[Ship Date], DAY))
+		formatString: 0.0
+		lineageTag: a3b0ab7b-70fa-49b9-a19a-e2531e785dc1
+
+	measure 'Sales LY' = CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Date'[Date]))
+		formatString: \$#,0
+		lineageTag: 3a2b35e7-c5c1-48da-ba6e-39fc45ff196b
+
+	measure 'Sales YoY %' = IF(NOT ISBLANK([Sales LY]), DIVIDE([Total Sales] - [Sales LY], [Sales LY]))
+		formatString: 0.0%
+		lineageTag: 752f8989-64c8-4096-9438-4a86b822a905
+
+	measure 'Top 10 Product Sales' = IF(RANKX(ALLSELECTED(Sales[Product Name]), [Total Sales]) <= 10, [Total Sales])
+		formatString: \$#,0
+		lineageTag: 370f5e7b-e3ad-4369-bccd-35a5ecb32efb
+
+	measure 'Simulated Profit' = SUM(Sales[Profit (simulated)])
+		formatString: \$#,0
+		lineageTag: 420365ea-e9d9-46bd-9ddc-8d39dc8a13df
+
+	measure 'Simulated Margin %' = DIVIDE([Simulated Profit], [Total Sales])
+		formatString: 0.0%
+		lineageTag: d578e0e5-0b37-4dab-8161-f0c319cc5054
+
+	column 'Order ID'
+		dataType: string
+		lineageTag: 018ac595-8870-4d1d-b87d-ea071cb28ccb
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column 'Order Date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 98641a5d-b247-47f7-9327-47922d494ae0
+		summarizeBy: none
+		sourceColumn: order_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Ship Date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 5044b689-c744-421a-bfb8-e7c0aad3e02e
+		summarizeBy: none
+		sourceColumn: ship_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Ship Mode'
+		dataType: string
+		lineageTag: 0273d9b6-104d-4f41-9d30-c57d6764e0b0
+		summarizeBy: none
+		sourceColumn: ship_mode
+
+	column 'Customer ID'
+		dataType: string
+		lineageTag: 015df3ba-c884-4506-b91e-a1b299319b3c
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column 'Customer Name'
+		dataType: string
+		lineageTag: bd77efd1-d25f-41b0-bf05-fa82d6009e3b
+		summarizeBy: none
+		sourceColumn: customer_name
+
+	column Segment
+		dataType: string
+		lineageTag: 8988262e-74d8-4047-8824-e700ae4b5a53
+		summarizeBy: none
+		sourceColumn: segment
+
+	column City
+		dataType: string
+		lineageTag: 55860ae7-4897-4aea-b5e4-1261391dda39
+		summarizeBy: none
+		sourceColumn: city
+
+	column State
+		dataType: string
+		lineageTag: 702481f5-65ac-4c04-84a0-e9c62298bda4
+		summarizeBy: none
+		sourceColumn: state
+
+	column Region
+		dataType: string
+		lineageTag: 1f8e0eef-a6e0-40c3-b6b6-98b7ca5f9ef3
+		summarizeBy: none
+		sourceColumn: region
+
+	column Category
+		dataType: string
+		lineageTag: 77207f6f-1e6d-493b-897c-b90d26805cda
+		summarizeBy: none
+		sourceColumn: category
+
+	column Sub-Category
+		dataType: string
+		lineageTag: 4e2d1370-6da7-4760-be4b-be84afe0c8ac
+		summarizeBy: none
+		sourceColumn: sub_category
+
+	column 'Product Name'
+		dataType: string
+		lineageTag: fb26b382-2da1-46e0-b373-011d5e9ea425
+		summarizeBy: none
+		sourceColumn: product_name
+
+	column 'Sales Amount'
+		dataType: double
+		formatString: \$#,0.00
+		lineageTag: ed228cbb-a93c-40f9-9ae1-d4ed317104eb
+		summarizeBy: sum
+		sourceColumn: sales
+
+	column 'Profit (simulated)'
+		dataType: double
+		formatString: \$#,0.00
+		lineageTag: 81ca7de4-571b-498d-825e-f92045822a5e
+		summarizeBy: sum
+		sourceColumn: profit
+
+	partition Sales = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "cleaned_superstore.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Selected = Table.SelectColumns(Promoted, {"order_id", "order_date", "ship_date", "ship_mode", "customer_id", "customer_name", "segment", "city", "state", "region", "category", "sub_category", "product_name", "sales", "profit"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"order_id", type text}, {"order_date", type date}, {"ship_date", type date}, {"ship_mode", type text}, {"customer_id", type text}, {"customer_name", type text}, {"segment", type text}, {"city", type text}, {"state", type text}, {"region", type text}, {"category", type text}, {"sub_category", type text}, {"product_name", type text}, {"sales", type number}, {"profit", type number}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+
